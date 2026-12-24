@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "crm",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "crm" }],
+  "observability": { "enabled": true }
+}

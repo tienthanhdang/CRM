@@ -322,8 +322,8 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 </form></dialog>
 
 <dialog id="dL"><form id="fL">
-  <div class="dh"><h2>Đăng nhập CRM</h2></div>
-  <div class="db"><label>Mật khẩu<input id="lPw" name="password" type="password" autocomplete="current-password" required></label><div id="lErr" class="due-t" role="alert" style="white-space:normal"></div></div>
+  <div class="dh"><h2 id="lT">Đăng nhập CRM</h2></div>
+  <div class="db"><p id="lHint" class="mut" style="margin:0" hidden>Đây là lần mở đầu tiên. Hãy tạo mật khẩu từ 10 ký tự để bảo vệ dữ liệu khách hàng. Ghi lại cẩn thận, app không gửi lại được mật khẩu đã quên.</p><label>Mật khẩu<input id="lPw" name="password" type="password" autocomplete="current-password" required></label><label id="lW2" hidden>Nhập lại mật khẩu<input id="lPw2" type="password" autocomplete="new-password"></label><div id="lErr" class="due-t" role="alert" style="white-space:normal"></div></div>
   <div class="df"><button class="pri" id="lGo">Đăng nhập</button></div>
 </form></dialog>
 
@@ -391,19 +391,24 @@ async function connect(){
       render()},e=>{clearTimeout(timer);$('#store').textContent='Không đọc được dữ liệu ('+(e&&e.code||'lỗi')+').'});
   }catch(e){await connectApi()}
 }
-/* Cloudflare: functions/api keeps the data in D1 behind a password; without it the page stays on localStorage */
+/* Cloudflare: src/worker.js keeps the data in D1 behind a password; without it the page stays on localStorage */
 const api=(p,o={})=>fetch('/api/'+p,{...o,headers:o.body?{'content-type':'application/json'}:{}});
 const useLocal=()=>{mode='local';loadLocal();$('#store').textContent='Dữ liệu đang lưu trên trình duyệt này.';render()};
-const askLogin=()=>{if(!$('#dL').open)$('#dL').showModal()};
+let salt='',fresh=false;
+const askLogin=x=>{salt=x.salt||salt;fresh=x.error==='setup';$('#lT').textContent=fresh?'Tạo mật khẩu CRM':'Đăng nhập CRM';$('#lGo').textContent=fresh?'Tạo mật khẩu và vào app':'Đăng nhập';
+  $('#lHint').hidden=$('#lW2').hidden=!fresh;$('#lPw').autocomplete=fresh?'new-password':'current-password';if(!$('#dL').open)$('#dL').showModal()};
+/* the password itself never leaves the browser: only this stretched key is sent */
+async function stretch(pw){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pw.normalize('NFC')),'PBKDF2',false,['deriveBits']);
+  return [...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:600000},k,256))].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function connectApi(){
   let r,d;
   try{r=await api('data');if(!/json/.test(r.headers.get('content-type')||''))throw 0}catch(e){
     if(mode==='db'){toast('Mất kết nối, chưa tải được dữ liệu mới.');return}return useLocal()}
-  if(r.status===401){$('#store').textContent='Cần đăng nhập để xem dữ liệu.';return askLogin()}
+  if(r.status===401){$('#store').textContent='Cần đăng nhập để xem dữ liệu.';return askLogin(await r.json())}
   if(r.status===501)return useLocal();
   if(!r.ok){$('#store').textContent='Máy chủ đang lỗi, chưa tải được dữ liệu. Hãy tải lại trang.';return}
   d=await r.json();
-  const send=async(p,o)=>{const x=await api(p,o);if(x.status===401)askLogin();if(!x.ok)throw 0};
+  const send=async(p,o)=>{const x=await api(p,o);if(x.status===401)askLogin(await x.json());if(!x.ok)throw 0};
   const first=mode!=='db';cols={};
   for(const k of KINDS){cols[k]={doc:id=>({set:v=>send(k+'/'+id,{method:'PUT',body:JSON.stringify(v)}),delete:()=>send(k+'/'+id,{method:'DELETE'})})}}
   let moved=0;try{moved=localStorage.getItem('crm-moved')}catch(e){}
@@ -419,9 +424,13 @@ async function connectApi(){
   render()}
 let onApi=false,busy=0;
 $('#dL').addEventListener('cancel',e=>e.preventDefault());
-$('#fL').addEventListener('submit',async e=>{e.preventDefault();$('#lGo').disabled=true;$('#lErr').textContent='';
-  try{const r=await api('login',{method:'POST',body:JSON.stringify({password:$('#lPw').value})});
-    if(r.ok){$('#lPw').value='';$('#dL').close();await connectApi()}
+$('#fL').addEventListener('submit',async e=>{e.preventDefault();
+  if(fresh&&$('#lPw').value.length<10){$('#lErr').textContent='Mật khẩu cần từ 10 ký tự.';return}
+  if(fresh&&$('#lPw').value!==$('#lPw2').value){$('#lErr').textContent='Hai lần nhập chưa giống nhau.';return}
+  $('#lGo').disabled=true;$('#lErr').textContent='';
+  try{const r=await api(fresh?'setup':'login',{method:'POST',body:JSON.stringify({key:await stretch($('#lPw').value)})});
+    if(r.ok){$('#lPw').value=$('#lPw2').value='';$('#dL').close();await connectApi()}
+    else if(r.status===409){await connectApi();$('#lErr').textContent='App này đã có mật khẩu. Hãy đăng nhập.'}
     else $('#lErr').textContent=r.status===429?'Sai quá nhiều lần. Hãy thử lại sau 15 phút.':r.status===401?'Mật khẩu chưa đúng.':'Máy chủ đang lỗi, hãy thử lại.'}
   catch(x){$('#lErr').textContent='Không kết nối được, hãy thử lại.'}
   $('#lGo').disabled=false});

@@ -13,22 +13,23 @@
 
 ## Lưu dữ liệu
 
-- Có D1 và mật khẩu: dữ liệu nằm trong D1, mọi thiết bị đăng nhập đều thấy. API ở `functions/api/[[path]].js`.
-- Thiếu một trong hai: dữ liệu lưu trong `localStorage`, mỗi trình duyệt một bản riêng.
+- Trên Cloudflare: dữ liệu nằm trong D1, mọi thiết bị đăng nhập đều thấy. API ở `src/worker.js`.
+- Chạy nơi khác: dữ liệu lưu trong `localStorage`, mỗi trình duyệt một bản riêng.
 
 Lần đăng nhập đầu tiên, nếu D1 còn trống, app tự chuyển dữ liệu đang có trong trình duyệt lên.
 
-## Deploy lên Cloudflare Pages
+## Deploy lên Cloudflare Workers (miễn phí)
 
-1. **Workers & Pages** → **Create** → **Pages** → **Connect to Git**, chọn repo này, nhánh `main`. Framework preset **None**, build command để trống, output directory `/`.
-2. Tạo một D1 database, ví dụ `crm`.
-3. Trong project: **Settings** → **Bindings** → **Add** → **D1 database**, tên biến `DB`.
-4. **Settings** → **Variables and Secrets** → thêm secret `APP_PASSWORD`. Hãy đặt mật khẩu dài, từ 16 ký tự. Đổi mật khẩu sẽ đăng xuất mọi thiết bị.
-5. Deploy lại để cấu hình có hiệu lực.
+1. **Workers & Pages** → **Create application** → nối GitHub, chọn repo này, nhánh `main`.
+2. Build command để trống, deploy command `npx wrangler deploy`. Database D1 được tạo tự động theo `wrangler.jsonc`.
+3. Mở trang web và tạo mật khẩu ngay: người đầu tiên mở app là người đặt mật khẩu.
+
+Mỗi lần push lên `main` sẽ tự deploy lại.
+
+Quên mật khẩu: vào D1 database của app, chạy `UPDATE auth SET hash = NULL`, rồi mở app để tạo mật khẩu mới. Dữ liệu khách hàng vẫn giữ nguyên.
 
 ## Chạy thử trên máy
 
 ```
-echo "APP_PASSWORD=thu-nghiem" > .dev.vars
-npx wrangler pages dev . --d1 DB
+npx wrangler dev
 ```
