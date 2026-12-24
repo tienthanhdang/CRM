@@ -1,22 +1,34 @@
 # CRM khách hàng
 
-Ứng dụng CRM chạy hoàn toàn trên trình duyệt (một file `index.html`, không cần build):
+Ứng dụng CRM một trang (`index.html`, không cần build), có thanh menu bên trái và chạy được trên gói miễn phí của Cloudflare.
 
-- **Tổng quan**: việc cần làm hôm nay, phễu bán hàng, email đã gửi 8 tuần, khách theo trạng thái, hoạt động gần đây.
-- **Khách hàng**: danh bạ, tìm kiếm, lọc trạng thái, nhãn, nhập/chép CSV; hồ sơ từng khách với dòng thời gian (cuộc gọi, gặp mặt, ghi chú, việc cần làm có hạn).
-- **Cơ hội**: bảng Kanban kéo thả theo giai đoạn (Mới → Đã liên hệ → Báo giá → Đàm phán → Thắng/Thua), giá trị, ngày chốt.
-- **Lịch gửi email**: danh sách hoặc lịch tháng, lặp lại hằng ngày/tuần/tháng, cá nhân hoá `{ten}`, `{congty}`.
-- **Mẫu & chiến dịch**: thư viện mẫu email, chiến dịch nhiều bước tự tạo lịch gửi.
+## Các mục
+
+- **Home, Reports**: việc hôm nay, phễu bán hàng, email đã gửi, khách theo trạng thái, hoạt động gần đây.
+- **Leads, Contacts, Accounts**: khách tiềm năng, toàn bộ khách hàng (tìm kiếm, nhãn, nhập/chép CSV), và công ty gom từ danh bạ.
+- **Deals**: bảng Kanban kéo thả theo giai đoạn.
+- **Tasks, Meetings, Calls, Feeds**: việc cần làm, cuộc gặp, cuộc gọi, dòng hoạt động chung.
+- **Campaigns, Emails**: mẫu thư, chiến dịch nhiều bước, lịch gửi. App chỉ nhắc và soạn sẵn thư, không tự gửi.
+- **MCP, Documents, Visits**: chưa làm.
 
 ## Lưu dữ liệu
 
-Khi chạy ngoài Claude (GitHub Pages, Cloudflare Pages…), dữ liệu lưu trong `localStorage` của trình duyệt — mỗi máy/trình duyệt một bản riêng.
+- Có D1 và mật khẩu: dữ liệu nằm trong D1, mọi thiết bị đăng nhập đều thấy. API ở `functions/api/[[path]].js`.
+- Thiếu một trong hai: dữ liệu lưu trong `localStorage`, mỗi trình duyệt một bản riêng.
 
-App không tự gửi email: đến giờ nó nhắc và soạn sẵn thư để bạn gửi bằng ứng dụng mail.
+Lần đăng nhập đầu tiên, nếu D1 còn trống, app tự chuyển dữ liệu đang có trong trình duyệt lên.
 
 ## Deploy lên Cloudflare Pages
 
-1. Vào Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Chọn repo `tienthanhdang/CRM`, nhánh `main`.
-3. Framework preset: **None**. Build command: để trống. Build output directory: `/`.
-4. **Save and Deploy**. Mỗi lần push lên `main` sẽ tự deploy lại.
+1. **Workers & Pages** → **Create** → **Pages** → **Connect to Git**, chọn repo này, nhánh `main`. Framework preset **None**, build command để trống, output directory `/`.
+2. Tạo một D1 database, ví dụ `crm`.
+3. Trong project: **Settings** → **Bindings** → **Add** → **D1 database**, tên biến `DB`.
+4. **Settings** → **Variables and Secrets** → thêm secret `APP_PASSWORD`. Hãy đặt mật khẩu dài, từ 16 ký tự. Đổi mật khẩu sẽ đăng xuất mọi thiết bị.
+5. Deploy lại để cấu hình có hiệu lực.
+
+## Chạy thử trên máy
+
+```
+echo "APP_PASSWORD=thu-nghiem" > .dev.vars
+npx wrangler pages dev . --d1 DB
+```
